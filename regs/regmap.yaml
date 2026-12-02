@@ -1,0 +1,76 @@
+# Tray Management Controller (TMC) register map -- single source of truth.
+# gen_regs.py turns this into RTL localparams, a C header and REGMAP.md.
+# The cocotb testbench reads it directly, so tests never hard-code addresses.
+#
+# access: RO  read-only        RW  read/write
+#         WO  write-only (reads 0; write has a side effect)
+#         W1C latched status, write 1 to clear a bit
+#         ROP read-only, the read pops a FIFO
+
+name: tmc
+smbus_address: 0x40
+registers:
+  - {name: ID,          addr: 0x00, access: RO,  reset: 0xB3, desc: "Fixed device ID; read it first to check the bus"}
+  - {name: VERSION,     addr: 0x01, access: RO,  reset: 0x01, desc: "RTL version"}
+  - {name: SCRATCH,     addr: 0x02, access: RW,  reset: 0x00, desc: "Scratch register for bus sanity checks"}
+
+  - name: CTRL
+    addr: 0x10
+    access: RW
+    reset: 0x00
+    desc: "Control"
+    fields:
+      - {name: PWR_REQ, bits: "0", desc: "1 = request tray power-up, 0 = ordered power-down"}
+      - {name: WDT_EN,  bits: "1", desc: "1 = enable the BMC watchdog"}
+  - name: CMD
+    addr: 0x11
+    access: WO
+    reset: 0x00
+    desc: "Commands (self-clearing)"
+    fields:
+      - {name: FAULT_CLEAR, bits: "0", desc: "Write 1 to clear the sequencer fault and hardware trip, if the cause is gone"}
+  - name: PWR_STATE
+    addr: 0x12
+    access: RO
+    reset: 0x00
+    desc: "Power state"
+    fields:
+      - {name: SEQ_STATE, bits: "2:0", desc: "0 OFF, 1 RAMP, 2 CHECK, 3 ON, 4 PDOWN, 5 HOLD"}
+      - {name: TRIP,      bits: "3",   desc: "Hardware trip latched (critical temperature or leak)"}
+  - {name: RAIL_EN,     addr: 0x13, access: RO,  reset: 0x00, desc: "Rail enables as driven on the pins [3:0]"}
+  - {name: PG,          addr: 0x14, access: RO,  reset: 0x00, desc: "Debounced power-good inputs [3:0]"}
+
+  - name: FAULT_STATUS
+    addr: 0x18
+    access: W1C
+    reset: 0x00
+    desc: "Latched fault causes; drives IRQ when enabled"
+    fields:
+      - {name: PG_TIMEOUT, bits: "0", desc: "A rail did not report power-good in time"}
+      - {name: PG_LOST,    bits: "1", desc: "A rail lost power-good while ON"}
+      - {name: TEMP_WARN,  bits: "2", desc: "Temperature crossed the warning threshold"}
+      - {name: TEMP_CRIT,  bits: "3", desc: "Temperature crossed the critical limit (hardware trip)"}
+      - {name: LEAK,       bits: "4", desc: "Coolant leak detected (hardware trip)"}
+      - {name: WDT,        bits: "5", desc: "BMC watchdog expired"}
+      - {name: SMBUS_TO,   bits: "6", desc: "SMBus clock-low timeout; target reset itself"}
+      - {name: LOG_OVF,    bits: "7", desc: "Event log overflowed; entries were dropped"}
+  - {name: IRQ_EN,      addr: 0x19, access: RW,  reset: 0x00, desc: "Interrupt enable per FAULT_STATUS bit"}
+  - {name: FAULT_RAIL,  addr: 0x1A, access: RO,  reset: 0x0F, desc: "Rail index of the last sequencer fault (0xF = none)"}
+
+  - {name: FAN_DUTY,    addr: 0x20, access: RW,  reset: 0x80, desc: "Requested fan duty, 0-255"}
+  - {name: FAN_EFF,     addr: 0x21, access: RO,  reset: 0x80, desc: "Effective duty after safety override (0xFF when forced)"}
+  - {name: TEMP,        addr: 0x22, access: RO,  reset: 0x00, desc: "Current temperature, degrees C"}
+  - {name: TEMP_WARN,   addr: 0x23, access: RW,  reset: 0x55, desc: "Warning threshold, degrees C (default 85)"}
+
+  - {name: WDT_KICK,    addr: 0x30, access: WO,  reset: 0x00, desc: "Write 0xA5 to kick the watchdog; other values are ignored"}
+  - {name: WDT_TIMEOUT, addr: 0x31, access: RW,  reset: 0x64, desc: "Watchdog timeout in ticks (1 tick = 1 ms in hardware)"}
+
+  - {name: LOG_COUNT,   addr: 0x40, access: RO,  reset: 0x00, desc: "Entries waiting in the event log"}
+  - name: LOG_DATA
+    addr: 0x41
+    access: ROP
+    reset: 0x00
+    desc: "Oldest event; reading pops it (0x00 when empty)"
+    fields:
+      - {name: CODE, bits: "7:4", desc: "1 PG_TIMEOUT, 2 PG_LOST, 3 TEMP_WARN, 4 TEMP_CRIT, 5 LEAK, 6 WDT, 7 SMBUS_TO"}
+      - {name: RAIL, bits: "3:0", desc: "Rail index, or 0xF when not rail-specific"}

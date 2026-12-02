@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMC Microarchitecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE work: an engineering design review document, dense and exact
+   IDEA a chip datasheet read at night: block diagram, state machines, waveforms, register map
+   PICTURE the full tmc_top block diagram, rose marking the hardware safety path
+   COLOUR plum-black ground, white ink, rose for safety-critical paths, dusk for wiring
+   TYPE Inter Tight 300 display + Inter text, JetBrains Mono for signal names
+   LAYOUT title and key figures across the top, block diagram full width beneath; phone: stacked, diagrams scroll sideways */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#26172d;--panel2:#301e38;--ink:#f6eff7;--mute:#c9b9d1;--line:#8f7aa8;--rose:#ff8fa3;--rosebg:#3d1f2c;--rule:#3b2944}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:300 clamp(40px,6vw,72px)/1.05 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em;margin:0 0 16px}
+h2{font:500 clamp(24px,3vw,32px)/1.15 'Inter Tight',Inter,sans-serif;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:24px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:19px;color:var(--mute);max-width:62ch}
+code,.mono{font-family:'JetBrains Mono',monospace;font-size:.92em}
+code{color:var(--ink);overflow-wrap:anywhere}
+a{color:var(--rose)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:28px 0 8px}
+.fg{border-top:2px solid var(--line);padding-top:10px}
+.fg b{display:block;font:300 clamp(30px,4vw,44px)/1 'Inter Tight',sans-serif;white-space:nowrap}
+.fg span{color:var(--mute);font-size:14px}
+.fg.hot{border-color:var(--rose)}.fg.hot b{color:var(--rose)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--rule);backdrop-filter:blur(6px)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1340px;margin:0 auto}
+nav a{flex:none;color:var(--mute);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:8px}
+nav a:hover,nav a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav{position:static}}
+section{border-top:1px solid var(--rule)}
+figure{margin:20px 0 8px}
+.dg{overflow-x:auto;background:var(--panel);border-radius:12px;padding:14px}
+.dg svg{display:block;width:100%;height:auto}
+.dg.w svg{min-width:760px}.dg.m svg{min-width:620px}
+figcaption{color:var(--mute);font-size:14px;margin-top:10px;max-width:80ch}
+svg text{fill:var(--ink);font:13px Inter,sans-serif}
+svg .sm{font-size:11px;fill:var(--mute)}
+svg .mo{font-family:'JetBrains Mono',monospace;font-size:12px}
+svg .ht{fill:var(--rose)}
+svg .b{fill:var(--panel2);stroke:var(--line);stroke-width:1.4}
+svg .bh{fill:var(--rosebg);stroke:var(--rose);stroke-width:1.6}
+svg .bd{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 5}
+svg .w{fill:none;stroke:var(--line);stroke-width:1.6}
+svg .h{fill:none;stroke:var(--rose);stroke-width:2}
+svg .d{fill:none;stroke:var(--line);stroke-width:1.4;stroke-dasharray:5 4}
+svg .g{stroke:var(--rule);stroke-width:1;stroke-dasharray:3 4}
+svg .lb{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--line);padding:8px 10px;white-space:nowrap}
+td{border-bottom:1px solid var(--rule);padding:8px 10px;vertical-align:top}
+td.n{white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:14px}
+tr.hot td:first-child{box-shadow:inset 3px 0 0 var(--rose)}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);white-space:nowrap}
+.pill.r{background:var(--rosebg);color:var(--rose)}
+ol.dec{padding-left:22px;max-width:80ch}ol.dec li{margin-bottom:12px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f7aa8"/></marker>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8fa3"/></marker>
+</defs></svg>
+
+<header class="band"><div class="wrap">
+<h1>TMC microarchitecture</h1>
+<p class="lead">The Tray Management Controller is a single-clock FPGA beside the BMC. Firmware is in charge over SMBus, but power, thermal and leak protection stay safe even if the firmware is wrong.</p>
+<div class="figs">
+<div class="fg"><b>4 rails</b><span>sequenced up 0→3, down 3→0</span></div>
+<div class="fg hot"><b>≤ 2 cycles</b><span>critical trip to rails off</span></div>
+<div class="fg"><b>19</b><span>registers from one YAML file</span></div>
+<div class="fg"><b>9 + 1</b><span>cocotb tests + induction proof</span></div>
+</div>
+<figure>
+<div class="dg w"><svg viewBox="0 0 1100 470" role="img" aria-label="tmc_top block diagram: SMBus target, register file and event log on top; input conditioning, power sequencer and the safety-gated rail enables in the middle; watchdog, safety logic and fan PWM below">
+<rect class="bd" x="165" y="15" width="775" height="440" rx="14"/>
+<text x="182" y="444" class="sm">tmc_top · one 25 MHz clock domain</text>
+<rect class="b" x="20" y="45" width="110" height="60" rx="8"/><text x="75" y="80" text-anchor="middle">BMC</text>
+<text x="20" y="214" class="mo">pg_i[3:0]</text><text x="20" y="284" class="mo">leak_i</text><text x="20" y="344" class="mo">temp_c[7:0]</text>
+<rect class="b" x="195" y="50" width="150" height="60" rx="8"/><text x="270" y="77" text-anchor="middle" class="mo">smbus_target</text><text x="270" y="95" text-anchor="middle" class="sm">SMBus/I2C target</text>
+<rect class="b" x="410" y="50" width="170" height="100" rx="8"/><text x="495" y="88" text-anchor="middle" class="mo">tmc_regs</text><text x="495" y="106" text-anchor="middle" class="sm">19 registers · W1C · IRQ</text>
+<rect class="b" x="650" y="50" width="140" height="60" rx="8"/><text x="720" y="77" text-anchor="middle" class="mo">event_fifo</text><text x="720" y="95" text-anchor="middle" class="sm">16 × 8 event log</text>
+<rect class="b" x="195" y="190" width="150" height="120" rx="8"/><text x="270" y="244" text-anchor="middle" class="mo">sync_debounce</text><text x="270" y="262" text-anchor="middle" class="sm">2-flop sync + filter</text>
+<rect class="b" x="410" y="190" width="170" height="70" rx="8"/><text x="495" y="221" text-anchor="middle" class="mo">power_seq</text><text x="495" y="239" text-anchor="middle" class="sm">ordered up / down</text>
+<rect class="bh" x="410" y="310" width="170" height="80" rx="8"/><text x="495" y="344" text-anchor="middle" class="mo ht">safety logic</text><text x="495" y="362" text-anchor="middle" class="sm">trip latch · fan override</text>
+<rect class="b" x="195" y="360" width="150" height="60" rx="8"/><text x="270" y="387" text-anchor="middle" class="mo">watchdog</text><text x="270" y="405" text-anchor="middle" class="sm">BMC heartbeat</text>
+<path class="bh" d="M650 200H680A30 30 0 0 1 680 260H650Z"/><text x="674" y="235" text-anchor="middle" class="ht">&amp;</text>
+<rect class="b" x="650" y="322" width="140" height="56" rx="8"/><text x="720" y="347" text-anchor="middle" class="mo">pwm8</text><text x="720" y="365" text-anchor="middle" class="sm">fan PWM</text>
+<line class="w" x1="130" y1="75" x2="195" y2="75" marker-start="url(#a)" marker-end="url(#a)"/><text x="162" y="66" text-anchor="middle" class="sm">SCL · SDA</text>
+<line class="w" x1="345" y1="80" x2="410" y2="80" marker-end="url(#a)"/><text x="377" y="71" text-anchor="middle" class="sm">reg bus</text>
+<line class="w" x1="650" y1="80" x2="580" y2="80" marker-end="url(#a)"/><text x="615" y="71" text-anchor="middle" class="sm">log</text>
+<line class="w" x1="580" y1="135" x2="948" y2="135" marker-end="url(#a)"/><text x="955" y="139" class="mo">irq_n</text>
+<line class="w" x1="100" y1="210" x2="195" y2="210" marker-end="url(#a)"/>
+<line class="w" x1="75" y1="280" x2="195" y2="280" marker-end="url(#a)"/>
+<line class="w" x1="345" y1="225" x2="410" y2="225" marker-end="url(#a)"/><text x="377" y="216" text-anchor="middle" class="sm">pg</text>
+<polyline class="w" points="345,290 380,290 380,330 410,330" marker-end="url(#a)"/><text x="350" y="304" class="sm">leak</text>
+<line class="w" x1="115" y1="340" x2="410" y2="348" marker-end="url(#a)"/>
+<line class="w" x1="495" y1="150" x2="495" y2="190" marker-end="url(#a)"/><text x="487" y="174" text-anchor="end" class="sm">pwr_req · fault_clear</text>
+<line class="w" x1="580" y1="215" x2="650" y2="215" marker-end="url(#a)"/><text x="615" y="206" text-anchor="middle" class="sm">seq_en</text>
+<polyline class="h" points="580,325 620,325 620,245 650,245" marker-end="url(#ah)"/><text x="628" y="292" class="sm ht">trip</text>
+<line class="h" x1="460" y1="310" x2="460" y2="262" marker-end="url(#ah)"/><text x="452" y="290" text-anchor="end" class="sm ht">trip</text>
+<line class="w" x1="710" y1="230" x2="948" y2="230" marker-end="url(#a)"/><text x="955" y="234" class="mo">rail_en[3:0]</text>
+<polyline class="w" points="345,390 390,390 390,372 410,372" marker-end="url(#a)"/><text x="350" y="406" class="sm">expired</text>
+<line class="w" x1="580" y1="350" x2="650" y2="350" marker-end="url(#a)"/><text x="615" y="341" text-anchor="middle" class="sm">duty</text>
+<line class="w" x1="790" y1="350" x2="948" y2="350" marker-end="url(#a)"/><text x="955" y="354" class="mo">fan_pwm</text>
+<polyline class="w" points="580,380 600,380 600,410 948,410" marker-end="url(#a)"/><text x="955" y="414" class="mo">pump_en</text>
+<line class="d" x1="580" y1="196" x2="700" y2="112" marker-end="url(#a)"/><text x="705" y="168" class="sm">fault events (all blocks)</text>
+</svg></div>
+<figcaption>tmc_top at a glance. Rose marks the hardware safety path: a critical temperature or leak reaches the rail enables through a combinational gate, not through the sequencer. The watchdog's enable and kick come from tmc_regs (not drawn).</figcaption>
+</figure>
+</div></header>
+
+<nav aria-label="Sections"><div class="scroll">
+<a href="#reqs">Requirements</a><a href="#blocks">Blocks</a><a href="#inputs">Inputs</a><a href="#seq">Sequencer</a><a href="#safety">Safety</a><a href="#smbus">SMBus</a><a href="#regs">Registers</a><a href="#events">Events</a><a href="#verif">Verification</a><a href="#decisions">Decisions</a>
+</div></nav>
+
+<section id="reqs" class="band"><div class="wrap">
+<h2>Sixteen requirements drive every block and test</h2>
+<p>Each ID traces to a test or proof in the verification section. Rose rows are the safety requirements that must hold with no firmware help.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Requirement</th><th>Owner</th></tr></thead><tbody id="reqt"></tbody></table></div>
+</div></section>
+
+<section id="blocks" class="band"><div class="wrap">
+<h2>Nine modules, one clock, one safety gate</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Module</th><th>File</th><th>Job</th></tr></thead><tbody id="modt"></tbody></table></div>
+<h3>Ports</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Port</th><th>Dir</th><th>Width</th><th>Notes</th></tr></thead><tbody id="portt"></tbody></table></div>
+</div></section>
+
+<section id="inputs" class="band"><div class="wrap">
+<h2>Every asynchronous input is synchronized, then filtered</h2>
+<p>Power-good, leak, SCL and SDA each pass a two-flop synchronizer and a per-bit stability counter. An output bit changes only after its input has held the new value for <code>DEBOUNCE</code> cycles, so a glitch shorter than that never reaches the sequencer or the SMBus FSM. <code>temp_c</code> is assumed to arrive already in the clock domain from an on-chip sensor block.</p>
+<figure><div class="dg m"><svg viewBox="0 0 900 170" role="img" aria-label="sync_debounce pipeline: two synchronizer flops, a stability counter compared against the output, and the output register">
+<rect class="bd" x="150" y="28" width="230" height="100" rx="10"/><text x="265" y="20" text-anchor="middle" class="sm">ASYNC_REG pair: absorbs metastability</text>
+<text x="20" y="74" class="mo">async in</text><line class="w" x1="90" y1="78" x2="170" y2="78" marker-end="url(#a)"/>
+<rect class="b" x="170" y="50" width="80" height="56" rx="6"/><text x="210" y="83" text-anchor="middle" class="mo">s1</text>
+<line class="w" x1="250" y1="78" x2="290" y2="78" marker-end="url(#a)"/>
+<rect class="b" x="290" y="50" width="80" height="56" rx="6"/><text x="330" y="83" text-anchor="middle" class="mo">s2</text>
+<line class="w" x1="370" y1="78" x2="430" y2="78" marker-end="url(#a)"/>
+<rect class="b" x="430" y="46" width="170" height="64" rx="6"/><text x="515" y="74" text-anchor="middle" class="mo">stability counter</text><text x="515" y="94" text-anchor="middle" class="sm">cnt ≥ DEBOUNCE → accept</text>
+<line class="w" x1="600" y1="78" x2="660" y2="78" marker-end="url(#a)"/>
+<rect class="b" x="660" y="50" width="80" height="56" rx="6"/><text x="700" y="83" text-anchor="middle" class="mo">q</text>
+<line class="w" x1="740" y1="78" x2="800" y2="78" marker-end="url(#a)"/><text x="808" y="74" class="mo">dout</text><text x="808" y="92" class="sm">clean, sync</text>
+<polyline class="w" points="700,106 700,146 515,146 515,112" marker-end="url(#a)"/><text x="608" y="140" text-anchor="middle" class="sm">compare: reset cnt when s2 == q</text>
+</svg></div>
+<figcaption>Latency is DEBOUNCE + 2 cycles. The power-good timeout must be much longer than this, or a healthy rail could time out while its PG is still being filtered.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Input</th><th>Filter in hardware</th><th>Filter in simulation</th><th>Reset value</th></tr></thead><tbody>
+<tr><td class="n">pg_i[3:0]</td><td class="n">25,000 cycles (1 ms)</td><td class="n">4 cycles</td><td class="n">0</td></tr>
+<tr><td class="n">leak_i</td><td class="n">25,000 cycles (1 ms)</td><td class="n">4 cycles</td><td class="n">0</td></tr>
+<tr><td class="n">scl_i, sda_i</td><td class="n">3 cycles (120 ns)</td><td class="n">3 cycles</td><td class="n">1</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="seq" class="band"><div class="wrap">
+<h2>The sequencer brings rails up in order and ends every fault with all rails off</h2>
+<p>Six states. Each rail gets <code>PG_TIMEOUT</code> cycles to report power-good before the next rail is enabled. Power-down always walks from the highest enabled rail to rail 0, one per cycle. After a fault, the FSM holds with everything off until the BMC writes <code>CMD.FAULT_CLEAR</code>; there is no automatic retry.</p>
+<figure><div class="dg w"><svg viewBox="0 0 860 345" role="img" aria-label="power_seq state machine: OFF to RAMP to CHECK, looping per rail, to ON; faults, trips and power-off go to PDOWN, then HOLD, then OFF">
+<rect class="b" x="40" y="155" width="120" height="50" rx="10"/><text x="100" y="185" text-anchor="middle" class="mo">OFF</text>
+<rect class="b" x="220" y="40" width="120" height="50" rx="10"/><text x="280" y="70" text-anchor="middle" class="mo">RAMP</text>
+<rect class="b" x="420" y="40" width="120" height="50" rx="10"/><text x="480" y="70" text-anchor="middle" class="mo">CHECK</text>
+<rect class="b" x="660" y="40" width="120" height="50" rx="10"/><text x="720" y="70" text-anchor="middle" class="mo">ON</text>
+<rect class="bh" x="560" y="260" width="120" height="50" rx="10"/><text x="620" y="290" text-anchor="middle" class="mo ht">PDOWN</text>
+<rect class="b" x="220" y="260" width="120" height="50" rx="10"/><text x="280" y="290" text-anchor="middle" class="mo">HOLD</text>
+<polyline class="w" points="100,155 100,65 220,65" marker-end="url(#a)"/><text x="108" y="112" class="sm lb">pwr_req · no fault · no trip</text>
+<line class="w" x1="340" y1="56" x2="420" y2="56" marker-end="url(#a)"/><text x="380" y="46" text-anchor="middle" class="sm">enable rail</text>
+<line class="w" x1="420" y1="76" x2="340" y2="76" marker-end="url(#a)"/><text x="380" y="98" text-anchor="middle" class="sm">PG ok, next rail</text>
+<line class="w" x1="540" y1="65" x2="660" y2="65" marker-end="url(#a)"/><text x="600" y="56" text-anchor="middle" class="sm">rail 3 PG ok</text>
+<line class="h" x1="500" y1="90" x2="595" y2="258" marker-end="url(#ah)"/><text x="530" y="170" text-anchor="end" class="sm ht lb">timeout → fault</text><text x="530" y="186" text-anchor="end" class="sm lb">trip · request off</text>
+<line class="h" x1="720" y1="90" x2="650" y2="258" marker-end="url(#ah)"/><text x="700" y="170" class="sm ht lb">PG lost → fault</text><text x="700" y="186" class="sm lb">trip · request off</text>
+<path class="w" d="M680 276 C735 268 735 302 680 296" marker-end="url(#a)"/><text x="742" y="290" class="sm">rail off, idx−1</text>
+<line class="w" x1="560" y1="285" x2="340" y2="285" marker-end="url(#a)"/><text x="450" y="276" text-anchor="middle" class="sm">rail 0 off</text>
+<polyline class="w" points="220,285 100,285 100,205" marker-end="url(#a)"/><text x="108" y="330" class="sm">no fault, or BMC clear</text>
+</svg></div>
+<figcaption>Rose edges carry faults and trips. Proven by induction: rails are always a contiguous prefix (0, 0–1, 0–2 or 0–3), CHECK always exits within the timeout, and HOLD always has every rail off.</figcaption></figure>
+<figure><div class="dg w"><svg id="wv1" role="img" aria-label="Waveform: enables and power-goods for rails 0 to 3 rise in order, then enables fall from rail 3 to rail 0"></svg></div>
+<figcaption>Normal power-up and power-down (time not to scale). Each enable waits for the previous rail's PG; power-down removes enables in reverse order, one per cycle, and PG follows.</figcaption></figure>
+</div></section>
+
+<section id="safety" class="band"><div class="wrap">
+<h2>Critical temperature and leaks cut the rails in two cycles, without the FSM</h2>
+<p>The trip cause drives the rail-enable gate directly, so it doesn't wait for the sequencer or a latch. It is also latched and sent to the sequencer, which walks to PDOWN so its state stays consistent. <code>TEMP_CRIT</code> is a synthesis parameter, not a register, so no firmware bug can raise it.</p>
+<figure><div class="dg w"><svg viewBox="0 0 900 340" role="img" aria-label="Trip path: temperature comparator and leak are ORed into trip_cause, latched, and gate the sequencer enables; a second path forces the fan duty to full">
+<text x="20" y="64" class="mo">temp_c</text><text x="20" y="148" class="mo">leak_i</text>
+<line class="w" x1="78" y1="60" x2="110" y2="60" marker-end="url(#a)"/><line class="w" x1="70" y1="144" x2="110" y2="144" marker-end="url(#a)"/>
+<rect class="bh" x="110" y="36" width="170" height="50" rx="8"/><text x="195" y="58" text-anchor="middle" class="mo">≥ TEMP_CRIT</text><text x="195" y="76" text-anchor="middle" class="sm">105 °C · parameter</text>
+<rect class="b" x="110" y="120" width="170" height="50" rx="8"/><text x="195" y="142" text-anchor="middle" class="mo">sync_debounce</text><text x="195" y="160" text-anchor="middle" class="sm">1 ms filter</text>
+<path class="bh" d="M340 70Q362 105 340 140Q388 140 404 105Q388 70 340 70Z"/><text x="368" y="110" text-anchor="middle" class="sm">≥1</text>
+<polyline class="h" points="280,61 316,61 316,88 348,88" marker-end="url(#ah)"/><polyline class="h" points="280,145 316,145 316,122 348,122" marker-end="url(#ah)"/>
+<line class="h" x1="404" y1="105" x2="606" y2="105" marker-end="url(#ah)"/><text x="450" y="96" class="sm ht">trip_cause</text>
+<line class="h" x1="480" y1="105" x2="480" y2="170" marker-end="url(#ah)"/>
+<rect class="b" x="410" y="170" width="150" height="54" rx="8"/><text x="485" y="193" text-anchor="middle" class="mo">trip_latched</text><text x="485" y="211" text-anchor="middle" class="sm">clear: cause gone + BMC</text>
+<polyline class="h" points="560,197 590,197 590,134 606,134" marker-end="url(#ah)"/>
+<path class="bh" d="M604 88Q624 119 604 150Q648 150 664 119Q648 88 604 88Z"/><text x="630" y="124" text-anchor="middle" class="sm">≥1</text>
+<line class="h" x1="664" y1="119" x2="718" y2="104" marker-end="url(#ah)"/><circle cx="724" cy="102" r="5" class="bh"/>
+<polyline class="w" points="560,40 700,40 700,76 729,76" marker-end="url(#a)"/><text x="565" y="32" class="sm">seq_en from power_seq</text>
+<path class="bh" d="M729 60H760A30 30 0 0 1 760 120H729Z"/><text x="752" y="95" text-anchor="middle" class="ht">&amp;</text>
+<line class="h" x1="790" y1="90" x2="880" y2="90" marker-end="url(#ah)"/><text x="800" y="80" class="mo">rail_en</text>
+<polyline class="h" points="664,135 680,135 680,190 720,190" marker-end="url(#ah)"/><text x="726" y="194" class="sm">to power_seq → PDOWN</text>
+<text x="726" y="138" class="sm ht">combinational: ≤ 2 cycles</text>
+<line class="g" x1="20" y1="240" x2="880" y2="240"/>
+<text x="20" y="268" class="mo">temp ≥ TEMP_WARN</text><text x="20" y="292" class="mo">trip</text><text x="20" y="316" class="mo">wdt_expired</text>
+<polyline class="w" points="170,264 300,264 300,276 336,276" marker-end="url(#a)"/><line class="w" x1="60" y1="288" x2="338" y2="288" marker-end="url(#a)"/><polyline class="w" points="120,312 300,312 300,300 336,300" marker-end="url(#a)"/>
+<path class="b" d="M334 258Q356 288 334 318Q382 318 398 288Q382 258 334 258Z"/><text x="362" y="292" text-anchor="middle" class="sm">≥1</text>
+<polyline class="w" points="398,288 440,288 440,322 478,322" marker-end="url(#a)"/><text x="410" y="335" class="sm">select</text>
+<path class="b" d="M480 250L570 268V316L480 334Z"/><text x="488" y="274" class="sm">0xFF</text><text x="488" y="322" class="sm">FAN_DUTY</text>
+<line class="w" x1="570" y1="292" x2="620" y2="292" marker-end="url(#a)"/><text x="595" y="283" text-anchor="middle" class="sm">FAN_EFF</text>
+<rect class="b" x="620" y="268" width="110" height="48" rx="8"/><text x="675" y="297" text-anchor="middle" class="mo">pwm8</text>
+<line class="w" x1="730" y1="292" x2="800" y2="292" marker-end="url(#a)"/><text x="806" y="296" class="mo">fan_pwm</text>
+</svg></div>
+<figcaption>Top: the trip path. Bottom: any warning, trip or watchdog expiry forces the fans to full duty; the register value only applies when everything is healthy.</figcaption></figure>
+<h3>Fail-safe policy</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Condition</th><th>Rails</th><th>Fans</th><th>Pump</th><th>Recovery</th></tr></thead><tbody id="fst"></tbody></table></div>
+</div></section>
+
+<section id="smbus" class="band"><div class="wrap">
+<h2>The SMBus target changes SDA only while SCL is low</h2>
+<p>The BMC reaches every register through byte-addressed transactions with auto-increment. The target samples on the filtered SCL rising edge and updates <code>sda_oe</code> on the falling edge, so its own SDA changes can never look like a START or STOP. SCL held low for 25 ms mid-transaction resets the FSM and sets <code>FAULT_STATUS.SMBUS_TO</code>.</p>
+<figure><div class="dg w"><svg id="frames" role="img" aria-label="SMBus write and read frames, with target-driven fields marked"></svg></div>
+<figcaption>Rose fields are driven by the TMC; the rest by the BMC. A = ACK, N = NACK, S = start, Sr = repeated start, P = stop.</figcaption></figure>
+<figure><div class="dg w"><svg viewBox="0 0 870 255" role="img" aria-label="smbus_target state machine: IDLE, ADDR, ADDR_ACK, then a write lane through CMD and WDATA, or a read lane through RDATA">
+<rect class="b" x="20" y="30" width="110" height="40" rx="8"/><text x="75" y="55" text-anchor="middle" class="mo">IDLE</text>
+<rect class="b" x="165" y="30" width="110" height="40" rx="8"/><text x="220" y="55" text-anchor="middle" class="mo">ADDR</text>
+<rect class="b" x="310" y="30" width="110" height="40" rx="8"/><text x="365" y="55" text-anchor="middle" class="mo">ADDR_ACK</text>
+<rect class="b" x="460" y="30" width="110" height="40" rx="8"/><text x="515" y="55" text-anchor="middle" class="mo">CMD</text>
+<rect class="b" x="600" y="30" width="110" height="40" rx="8"/><text x="655" y="55" text-anchor="middle" class="mo">CMD_ACK</text>
+<rect class="b" x="745" y="30" width="110" height="40" rx="8"/><text x="800" y="55" text-anchor="middle" class="mo">WDATA</text>
+<rect class="b" x="745" y="130" width="110" height="40" rx="8"/><text x="800" y="155" text-anchor="middle" class="mo">WDATA_ACK</text>
+<rect class="b" x="460" y="170" width="110" height="40" rx="8"/><text x="515" y="195" text-anchor="middle" class="mo">RDATA</text>
+<rect class="b" x="640" y="170" width="110" height="40" rx="8"/><text x="695" y="195" text-anchor="middle" class="mo">RDATA_ACK</text>
+<line class="w" x1="130" y1="50" x2="165" y2="50" marker-end="url(#a)"/><text x="147" y="22" text-anchor="middle" class="sm">start</text>
+<line class="w" x1="275" y1="50" x2="310" y2="50" marker-end="url(#a)"/><text x="292" y="22" text-anchor="middle" class="sm">match</text>
+<path class="w" d="M220 70Q160 112 100 72" marker-end="url(#a)"/><text x="160" y="110" text-anchor="middle" class="sm">no match</text>
+<line class="w" x1="420" y1="50" x2="460" y2="50" marker-end="url(#a)"/><text x="440" y="22" text-anchor="middle" class="sm">W</text>
+<line class="w" x1="570" y1="50" x2="600" y2="50" marker-end="url(#a)"/>
+<line class="w" x1="710" y1="50" x2="745" y2="50" marker-end="url(#a)"/>
+<line class="w" x1="790" y1="70" x2="790" y2="130" marker-end="url(#a)"/><text x="782" y="104" text-anchor="end" class="sm">reg_we</text>
+<line class="w" x1="812" y1="130" x2="812" y2="70" marker-end="url(#a)"/><text x="820" y="104" class="sm">ptr+1</text>
+<polyline class="w" points="365,70 365,190 460,190" marker-end="url(#a)"/><text x="373" y="130" class="sm">R</text>
+<line class="w" x1="570" y1="182" x2="640" y2="182" marker-end="url(#a)"/><text x="605" y="174" text-anchor="middle" class="sm">8 bits</text>
+<line class="w" x1="640" y1="200" x2="570" y2="200" marker-end="url(#a)"/><text x="605" y="216" text-anchor="middle" class="sm">ACK, ptr+1</text>
+<polyline class="w" points="695,210 695,240 45,240 45,72" marker-end="url(#a)"/><text x="400" y="234" text-anchor="middle" class="sm">NACK</text>
+</svg></div>
+<figcaption>START from any state returns to ADDR; STOP or the 25 ms timeout returns to IDLE. A read byte is fetched (and LOG_DATA popped) only when it is loaded for sending.</figcaption></figure>
+<figure style="max-width:760px"><div class="dg m"><svg id="wv2" role="img" aria-label="Timing: the target drives SDA low for ACK a few cycles after SCL falls and releases it after the next SCL fall"></svg></div>
+<figcaption>ACK timing. The target reacts about 6 clock cycles after SCL falls (3-cycle filter, 2-flop sync, edge detect), far inside the SCL low time, so the master always samples a settled line.</figcaption></figure>
+</div></section>
+
+<section id="regs" class="band"><div class="wrap">
+<h2>Nineteen registers, generated from one YAML file</h2>
+<p><code>regs/regmap.yaml</code> generates the RTL localparams, the C header for BMC firmware and the register document, and the testbench reads it directly. Fault bits are latched and write-1-to-clear; commands are self-clearing; reading <code>LOG_DATA</code> pops the event log.</p>
+<figure><div class="dg w"><svg id="amap" role="img" aria-label="Address map from 0x00 to 0x47 grouped into identity, power and faults, thermal, watchdog and event log"></svg></div>
+<figcaption>The 8-bit address space, grouped by function with gaps for growth. Rose ticks are registers with side effects (write-1-to-clear, command or pop).</figcaption></figure>
+<div class="scroll"><table class="stack"><thead><tr><th>Addr</th><th>Name</th><th>Access</th><th>Reset</th><th>Description</th></tr></thead><tbody id="regt"></tbody></table></div>
+<h3>FAULT_STATUS bits</h3>
+<div class="scroll"><table><thead><tr><th>Bit</th><th>Name</th><th>Set by</th><th>Log code</th></tr></thead><tbody id="fbt"></tbody></table></div>
+</div></section>
+
+<section id="events" class="band"><div class="wrap">
+<h2>Every fault is latched, raised as an interrupt and logged</h2>
+<p>Eight event pulses feed two paths. Status bits catch every event, even simultaneous ones; the log records one entry per cycle in priority order (critical temperature first), and a full log sets <code>LOG_OVF</code> instead of dropping silently.</p>
+<figure><div class="dg w"><svg viewBox="0 0 900 290" role="img" aria-label="Event path: eight fault events feed FAULT_STATUS and IRQ on one branch, and a priority encoder into the event FIFO on the other">
+<g id="srcs"></g>
+<line class="w" x1="200" y1="30" x2="200" y2="254"/>
+<line class="w" x1="200" y1="75" x2="260" y2="75" marker-end="url(#a)"/><line class="w" x1="200" y1="205" x2="260" y2="205" marker-end="url(#a)"/>
+<rect class="b" x="260" y="40" width="180" height="70" rx="8"/><text x="350" y="70" text-anchor="middle" class="mo">FAULT_STATUS</text><text x="350" y="90" text-anchor="middle" class="sm">latched · write 1 to clear</text>
+<line class="w" x1="440" y1="75" x2="490" y2="75" marker-end="url(#a)"/>
+<rect class="b" x="490" y="55" width="110" height="40" rx="8"/><text x="545" y="80" text-anchor="middle" class="mo">&amp; IRQ_EN</text>
+<line class="w" x1="600" y1="75" x2="640" y2="75" marker-end="url(#a)"/>
+<rect class="b" x="640" y="55" width="70" height="40" rx="8"/><text x="675" y="80" text-anchor="middle" class="mo">OR</text>
+<line class="w" x1="710" y1="75" x2="760" y2="75" marker-end="url(#a)"/><text x="766" y="79" class="mo">irq_n → BMC</text>
+<rect class="b" x="260" y="170" width="180" height="70" rx="8"/><text x="350" y="200" text-anchor="middle" class="mo">priority encoder</text><text x="350" y="220" text-anchor="middle" class="sm">one entry per cycle</text>
+<line class="w" x1="440" y1="205" x2="490" y2="205" marker-end="url(#a)"/><text x="465" y="196" text-anchor="middle" class="sm">code·rail</text>
+<rect class="b" x="490" y="170" width="170" height="70" rx="8"/><text x="575" y="200" text-anchor="middle" class="mo">event_fifo</text><text x="575" y="220" text-anchor="middle" class="sm">16 × 8, first-word fall-through</text>
+<line class="w" x1="660" y1="205" x2="760" y2="205" marker-end="url(#a)"/><text x="766" y="201" class="mo">LOG_DATA</text><text x="766" y="219" class="sm">read pops</text>
+<polyline class="d" points="575,170 575,140 350,140 350,112" marker-end="url(#a)"/><text x="462" y="134" text-anchor="middle" class="sm">LOG_OVF when full</text>
+</svg></div>
+<figcaption>Log entry format: code in bits 7:4, rail in bits 3:0 (0xF when the event isn't rail-specific). A PG timeout on rail 2 logs 0x12.</figcaption></figure>
+</div></section>
+
+<section id="verif" class="band"><div class="wrap">
+<h2>Nine tests and one induction proof cover all sixteen requirements</h2>
+<p>The cocotb testbench drives the real open-drain bus through a Python SMBus master and models four regulators that can fail to come up or drop power-good. The sequencer's properties are proven for every reachable state with Yosys k-induction, not just a bounded depth. Both were checked against deliberately broken designs: removing the safety gate fails the trip test, and skipping the PG check fails the proof.</p>
+<figure><div class="dg w"><svg viewBox="0 0 900 250" role="img" aria-label="Verification setup: cocotb models drive tb_top with a wired-AND SDA line into the DUT; a separate formal harness wraps power_seq">
+<rect class="bd" x="20" y="24" width="300" height="206" rx="12"/><text x="34" y="44" class="sm">cocotb test (Python)</text>
+<rect class="b" x="40" y="60" width="150" height="44" rx="8"/><text x="115" y="87" text-anchor="middle" class="mo">SMBusMaster</text>
+<rect class="b" x="40" y="126" width="150" height="44" rx="8"/><text x="115" y="153" text-anchor="middle" class="mo">RegulatorModel</text>
+<rect class="b" x="40" y="180" width="150" height="38" rx="8"/><text x="115" y="204" text-anchor="middle" class="sm">temp_c · leak_i drivers</text>
+<rect class="bd" x="350" y="24" width="320" height="206" rx="12"/><text x="364" y="44" class="sm">tb_top.sv (scaled timing)</text>
+<rect class="b" x="370" y="60" width="120" height="44" rx="8"/><text x="430" y="80" text-anchor="middle" class="sm">wired-AND</text><text x="430" y="96" text-anchor="middle" class="mo">sda_line</text>
+<rect class="b" x="520" y="60" width="130" height="158" rx="8"/><text x="585" y="135" text-anchor="middle" class="mo">tmc_top</text><text x="585" y="153" text-anchor="middle" class="sm">DUT</text>
+<line class="w" x1="190" y1="82" x2="370" y2="82" marker-end="url(#a)"/><text x="280" y="74" text-anchor="middle" class="sm">scl_m · sda_m</text>
+<line class="w" x1="490" y1="82" x2="520" y2="82" marker-start="url(#a)" marker-end="url(#a)"/>
+<line class="w" x1="190" y1="140" x2="520" y2="140" marker-end="url(#a)"/><text x="440" y="132" text-anchor="middle" class="sm">pg_i</text>
+<line class="w" x1="520" y1="160" x2="190" y2="160" marker-end="url(#a)"/><text x="440" y="176" text-anchor="middle" class="sm">rail_en</text>
+<line class="w" x1="190" y1="199" x2="520" y2="199" marker-end="url(#a)"/>
+<rect class="bd" x="700" y="24" width="180" height="206" rx="12"/><text x="714" y="44" class="sm">formal/</text>
+<rect class="b" x="715" y="60" width="150" height="44" rx="8"/><text x="790" y="87" text-anchor="middle" class="mo">power_seq_formal</text>
+<rect class="b" x="715" y="140" width="150" height="44" rx="8"/><text x="790" y="167" text-anchor="middle" class="mo">power_seq</text>
+<line class="w" x1="790" y1="104" x2="790" y2="140" marker-end="url(#a)"/><text x="798" y="126" class="sm">asserts</text>
+<text x="790" y="214" text-anchor="middle" class="sm">Yosys SAT k-induction</text>
+</svg></div></figure>
+<div class="scroll"><table class="stack"><thead><tr><th>Requirements</th><th>Method</th><th>Test or proof</th></tr></thead><tbody id="trt"></tbody></table></div>
+</div></section>
+
+<section id="decisions" class="band"><div class="wrap">
+<h2>Five decisions to defend in a design review</h2>
+<ol class="dec" id="dect"></ol>
+</div></section>
+
+<footer class="band"><div class="wrap">Generated from <code>docs/ARCHITECTURE.md</code> and <code>regs/regmap.yaml</code> in the TMC lab project. Timing values assume a 25 MHz clock; the testbench scales them down.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fill=(id,rows)=>{document.getElementById(id).innerHTML=rows.join('')};
+
+const reqs=[
+['R1','The BMC controls and observes the TMC over SMBus (7-bit address 0x40), using byte-addressed registers with auto-increment.','smbus_target'],
+['R2','On power request, enable rails 0→3 in order; each rail must report power-good within PG_TIMEOUT before the next is enabled.','power_seq'],
+['R3','If a rail\'s PG doesn\'t arrive in time, record the fault and rail, and power down every enabled rail in reverse order.','power_seq'],
+['R4','If any enabled rail loses PG while ON, record the fault and rail, and power down in reverse order.','power_seq'],
+['R5','When the power request is removed, power down in reverse order, with no fault.','power_seq'],
+['R6','After a sequencer fault, stay off until the BMC clears the fault (no automatic retry).','power_seq'],
+['R7','Temperature at or above TEMP_CRIT (fixed in hardware) or a leak removes all rail enables within 2 clock cycles, without firmware or the sequencer.','safety',1],
+['R8','A hardware trip is latched; no power-up until the cause is gone and the BMC clears it.','safety',1],
+['R9','A leak turns the coolant pump off and keeps it off until cleared.','safety',1],
+['R10','A warning temperature, a hardware trip or a watchdog expiry forces the fans to full duty.','safety',1],
+['R11','When enabled, the BMC must write 0xA5 to kick the watchdog before it expires; expiry records a fault and forces full cooling.','watchdog'],
+['R12','Every fault sets a latched, write-1-to-clear status bit; an enabled bit asserts the active-low IRQ.','tmc_regs'],
+['R13','Faults are queued in a 16-entry event log the BMC drains; overflow is flagged, never silent.','event_fifo'],
+['R14','SCL held low longer than 25 ms mid-transaction resets the target and flags the fault.','smbus_target'],
+['R15','Every asynchronous input is synchronized; PG, leak, SCL and SDA are also filtered against glitches.','sync_debounce'],
+['R16','At reset all outputs are safe: rails off, pump on, SDA released, IRQ deasserted.','all',1]];
+fill('reqt',reqs.map(r=>`<tr${r[3]?' class="hot"':''}><td class="n">${r[0]}</td><td>${esc(r[1])}</td><td class="n">${r[2]}</td></tr>`));
+
+const mods=[['rst_sync','rtl/rst_sync.sv','Asynchronous assert, synchronous deassert reset'],['sync_debounce','rtl/sync_debounce.sv','2-flop synchronizer and per-bit stability counter'],['smbus_target','rtl/smbus_target.sv','SMBus/I2C target: byte read/write, auto-increment, repeated start, clock-low timeout'],['tmc_regs','rtl/tmc_regs.sv','Register file, W1C status, IRQ, command pulses'],['power_seq','rtl/power_seq.sv','Ordered power-up, PG timeout, PG-lost detection, reverse power-down, fault hold'],['watchdog','rtl/watchdog.sv','BMC heartbeat watchdog with prescaled ticks'],['pwm8','rtl/pwm8.sv','8-bit fan PWM'],['event_fifo','rtl/event_fifo.sv','16 × 8 synchronous FIFO with overflow flag'],['tmc_top','rtl/tmc_top.sv','Integration, hardware safety logic, event encoding']];
+fill('modt',mods.map(m=>`<tr><td class="n">${m[0]}</td><td class="n">${m[1]}</td><td>${m[2]}</td></tr>`));
+
+const ports=[['clk','in','1','25 MHz system clock'],['arst_n','in','1','Board reset, asynchronous, active low'],['scl_i, sda_i','in','1','SMBus lines as seen on the pins'],['sda_oe','out','1','1 = pull SDA low (open drain through an IOBUF)'],['pg_i','in','4','Power-good per rail, asynchronous'],['leak_i','in','1','Leak sensor, asynchronous, active high'],['temp_c','in','8','Temperature in °C, already in the clk domain'],['rail_en','out','4','Regulator enables'],['fan_pwm','out','1','Fan PWM'],['pump_en','out','1','Coolant pump enable'],['irq_n','out','1','Active-low interrupt to the BMC']];
+fill('portt',ports.map(p=>`<tr><td class="n">${p[0]}</td><td class="n">${p[1]}</td><td class="n">${p[2]}</td><td>${p[3]}</td></tr>`));
+
+const fs=[['Reset / FPGA unconfigured','off','reset duty (board pull-ups should force full)','on','—'],['PG timeout or PG lost','ordered power-down','unchanged','on','BMC reads log, clears'],['Temperature ≥ warning','unchanged','full','on','automatic when it cools'],['Temperature ≥ critical','gated off in hardware, then ordered down','full','on','cause gone + BMC clear',1],['Leak','gated off in hardware, then ordered down','full','off','cause gone + BMC clear',1],['Watchdog expired','unchanged','full','on','BMC kicks again'],['SMBus stuck','unchanged','unchanged','on','target resets itself']];
+fill('fst',fs.map(f=>`<tr${f[5]?' class="hot"':''}><td>${f[0]}</td><td>${f[1]}</td><td>${f[2]}</td><td>${f[3]}</td><td>${f[4]}</td></tr>`));
+
+const regs=[[0x00,'ID','RO',0xB3,'Fixed device ID'],[0x01,'VERSION','RO',0x01,'RTL version'],[0x02,'SCRATCH','RW',0x00,'Bus sanity checks'],[0x10,'CTRL','RW',0x00,'[0] PWR_REQ, [1] WDT_EN'],[0x11,'CMD','WO',0x00,'[0] FAULT_CLEAR (self-clearing)'],[0x12,'PWR_STATE','RO',0x00,'[2:0] sequencer state, [3] trip latched'],[0x13,'RAIL_EN','RO',0x00,'Rail enables as driven on the pins'],[0x14,'PG','RO',0x00,'Debounced power-good'],[0x18,'FAULT_STATUS','W1C',0x00,'Latched fault causes (bits below)'],[0x19,'IRQ_EN','RW',0x00,'Interrupt enable per status bit'],[0x1A,'FAULT_RAIL','RO',0x0F,'Rail of the last sequencer fault (0xF none)'],[0x20,'FAN_DUTY','RW',0x80,'Requested fan duty'],[0x21,'FAN_EFF','RO',0x80,'Duty after safety override'],[0x22,'TEMP','RO',0x00,'Current temperature, °C'],[0x23,'TEMP_WARN','RW',0x55,'Warning threshold (85 °C)'],[0x30,'WDT_KICK','WO',0x00,'Write 0xA5 to kick'],[0x31,'WDT_TIMEOUT','RW',0x64,'Timeout in 1 ms ticks'],[0x40,'LOG_COUNT','RO',0x00,'Entries waiting'],[0x41,'LOG_DATA','ROP',0x00,'Oldest event; read pops']];
+const hx=v=>'0x'+v.toString(16).toUpperCase().padStart(2,'0');
+const side=a=>a==='W1C'||a==='WO'||a==='ROP';
+fill('regt',regs.map(r=>`<tr><td class="n">${hx(r[0])}</td><td class="n">${r[1]}</td><td><span class="pill${side(r[2])?' r':''}">${r[2]}</span></td><td class="n">${hx(r[3])}</td><td>${r[4]}</td></tr>`));
+
+const fb=[['PG_TIMEOUT','power_seq: rail missed its timeout','0x1·rail'],['PG_LOST','power_seq: PG dropped while ON','0x2·rail'],['TEMP_WARN','temp crossed TEMP_WARN','0x3F'],['TEMP_CRIT','temp crossed TEMP_CRIT','0x4F'],['LEAK','leak detected','0x5F'],['WDT','watchdog expired','0x6F'],['SMBUS_TO','SCL stuck low 25 ms','0x7F'],['LOG_OVF','event log full','—']];
+fill('fbt',fb.map((f,i)=>`<tr><td class="n">${i}</td><td class="n">${f[0]}</td><td>${f[1]}</td><td class="n">${f[2]}</td></tr>`));
+
+const tr=[['R1, R16','Simulation','test_id_scratch_and_nack'],['R2, R5','Simulation + regulator model','test_power_up_and_down'],['R3, R6, R12, R13','Fault injection','test_pg_timeout_fault'],['R4','Fault injection','test_pg_lost_fault'],['R7, R8, R10','Simulation, cycle-checked','test_temp_crit_trip'],['R9','Simulation','test_leak_trip'],['R10, R11','Simulation','test_watchdog'],['R13','Simulation','test_event_log_overflow'],['R14','Simulation','test_smbus_timeout_recovery'],['R2–R6','k-induction (Yosys SAT)','power_seq_formal.sv + invariants in power_seq.sv']];
+fill('trt',tr.map(t=>`<tr><td class="n">${t[0]}</td><td>${t[1]}</td><td class="n">${t[2]}</td></tr>`));
+
+const dec=[['Instant gating plus the FSM.','A trip ANDs off rail_en combinationally and also sends the sequencer to PDOWN. The gate meets the 2-cycle requirement; the FSM keeps its state consistent. The cost: gating drops all rails at once rather than in order. Acceptable for these regulators?'],['Pump off on a leak.','Stopping the pump limits coolant loss but removes cooling, which is why rails are cut at the same moment. Some designs keep the pump running and isolate a valve instead.'],['No automatic retry after a sequencer fault.','Safer for the hardware, worse for availability. A retry limit with a minimum off-time is exercise E3.'],['Pop-on-read event log.','Simple for firmware, but a read lost to a bus error loses an event. The alternative is separate read and acknowledge registers.'],['One event per cycle into the log.','Simultaneous events are prioritized and only the highest is logged; FAULT_STATUS still captures all of them. Exercise E5 removes the limit.']];
+fill('dect',dec.map(d=>`<li><b>${d[0]}</b> ${d[1]}</li>`));
+
+// event sources in the event diagram
+const ev=['PG_TIMEOUT','PG_LOST','TEMP_WARN','TEMP_CRIT','LEAK','WDT','SMBUS_TO','LOG_OVF'];
+document.getElementById('srcs').innerHTML=ev.map((e,i)=>{const y=36+i*31;const hot=e==='TEMP_CRIT'||e==='LEAK';return `<text x="20" y="${y+4}" class="mo${hot?' ht':''}">${e}</text><line class="w" x1="${30+e.length*7.6}" y1="${y}" x2="200" y2="${y}"/>`}).join('');
+
+// waveform renderer: rows of {n, e: toggle times, v0, hot} or {n, bus:[[t0,t1,label,hot]]}
+function wave(id,rows,T,marks,W){
+  W=W||900;const L=120,rh=30,top=14,u=(W-L-20)/T;let s='';
+  rows.forEach((r,i)=>{const y=top+i*rh,hi=y+5,lo=y+21;
+    s+=`<text x="${L-12}" y="${y+17}" text-anchor="end" class="mo">${r.n}</text>`;
+    if(r.bus){r.bus.forEach(([a,b,t,h])=>{const x1=L+a*u,x2=L+b*u;s+=`<path class="${h?'h':'w'}" d="M${x1+5} ${hi}H${x2-5}L${x2} ${y+13}L${x2-5} ${lo}H${x1+5}L${x1} ${y+13}Z"/><text x="${(x1+x2)/2}" y="${y+17}" text-anchor="middle" class="sm${h?' ht':''}">${t}</text>`})}
+    else{let v=r.v0||0,d=`M${L} ${v?hi:lo}`;for(const t of r.e){const x=L+t*u;d+=`H${x}V${v?lo:hi}`;v=1-v}d+=`H${L+T*u}`;s+=`<path class="${r.hot?'h':'w'}" d="${d}"/>`}
+  });
+  const yb=top+rows.length*rh;
+  (marks||[]).forEach(([t,lab])=>{const x=L+t*u;s+=`<line class="g" x1="${x}" y1="${top}" x2="${x}" y2="${yb}"/><text x="${x}" y="${yb+16}" text-anchor="middle" class="sm">${lab}</text>`});
+  const el=document.getElementById(id);el.setAttribute('viewBox',`0 0 ${W} ${yb+26}`);el.innerHTML=s;
+}
+wave('wv1',[
+ {n:'state',bus:[[0,1,'OFF'],[1,9,'RAMP ⇄ CHECK per rail'],[9,13,'ON'],[13,16.4,'PDOWN'],[16.4,18.2,'HOLD'],[18.2,20,'OFF']]},
+ {n:'rail_en[0]',e:[1.2,16.6]},{n:'pg[0]',e:[2.6,17.2]},
+ {n:'rail_en[1]',e:[3.2,15.6]},{n:'pg[1]',e:[4.6,16.2]},
+ {n:'rail_en[2]',e:[5.2,14.6]},{n:'pg[2]',e:[6.6,15.2]},
+ {n:'rail_en[3]',e:[7.2,13.6]},{n:'pg[3]',e:[8.6,14.2]}
+],20,[[1,'pwr_req=1'],[13,'pwr_req=0']]);
+wave('wv2',[
+ {n:'SCL',e:[2,8,12,18],v0:1},
+ {n:'sda_oe',e:[3.2,13.2],hot:1},
+ {n:'SDA line',e:[3.2,13.2],v0:1}
+],20,[[2,'SCL falls'],[8,'master samples ACK'],[12,'SCL falls']],620);
+
+// SMBus frames
+const fr=[['Write',[['S','m',1],['ADDR + W','m',3],['A','t',1],['CMD','m',2.4],['A','t',1],['DATA','m',2.4],['A','t',1],['DATA…','m',2.4],['A','t',1],['P','m',1]]],
+          ['Read',[['S','m',1],['ADDR + W','m',3],['A','t',1],['CMD','m',2.4],['A','t',1],['Sr','m',1],['ADDR + R','m',3],['A','t',1],['DATA','t',2.4],['A','m',1],['DATA','t',2.4],['N','m',1],['P','m',1]]]];
+{const L=70,Wd=880;let s='';const tot=Math.max(...fr.map(f=>f[1].reduce((a,b)=>a+b[2],0)));const u=(Wd-L)/tot;
+ fr.forEach(([lab,f],i)=>{const y=14+i*56;let x=L;s+=`<text x="0" y="${y+24}" class="mo">${lab}</text>`;
+  f.forEach(([t,who,w])=>{const ww=w*u;s+=`<rect class="${who==='t'?'bh':'b'}" x="${x+1}" y="${y}" width="${ww-2}" height="38" rx="4"/><text x="${x+ww/2}" y="${y+24}" text-anchor="middle" class="sm${who==='t'?' ht':''}">${t}</text>`;x+=ww});});
+ const el=document.getElementById('frames');el.setAttribute('viewBox',`0 0 ${Wd} 124`);el.innerHTML=s;}
+
+// address map strip
+{const W=900,L=20,R=880,max=0x48,u=(R-L)/max,y=40;let s=`<line class="w" x1="${L}" y1="${y+30}" x2="${R}" y2="${y+30}"/>`;
+ const groups=[[0x00,0x03,'Identity'],[0x10,0x1B,'Power and faults'],[0x20,0x24,'Thermal'],[0x30,0x32,'Watchdog'],[0x40,0x42,'Event log']];
+ groups.forEach(([a,b,t])=>{const x1=L+a*u,x2=L+b*u;s+=`<rect class="b" x="${x1}" y="${y}" width="${x2-x1}" height="60" rx="4"/><text x="${x1}" y="${y-10}" class="sm">${t}</text>`});
+ regs.forEach(r=>{const x=L+(r[0]+.5)*u;s+=`<line class="${side(r[2])?'h':'w'}" x1="${x}" y1="${y+8}" x2="${x}" y2="${y+52}"/>`});
+ [0,0x10,0x20,0x30,0x40].forEach(a=>{const x=L+a*u;s+=`<text x="${x}" y="${y+80}" class="mo">${hx(a)}</text>`});
+ const el=document.getElementById('amap');el.setAttribute('viewBox',`0 0 ${W} 132`);el.innerHTML=s;}
+}
+</script>
+</body>
+</html>
