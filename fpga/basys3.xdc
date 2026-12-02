@@ -7,8 +7,13 @@ set_property -dict { PACKAGE_PIN W5 IOSTANDARD LVCMOS33 } [get_ports clk]
 create_clock -name sys_clk -period 10.000 [get_ports clk]
 # The 25 MHz MMCM output clock is derived automatically.
 
-# ---------------- reset button ----------------
+# ---------------- buttons ----------------
+# btnC = reset; btnU/btnD/btnR/btnL = built-in BMC: power on / off / clear / watchdog
 set_property -dict { PACKAGE_PIN U18 IOSTANDARD LVCMOS33 } [get_ports btnC]
+set_property -dict { PACKAGE_PIN T18 IOSTANDARD LVCMOS33 } [get_ports btnU]
+set_property -dict { PACKAGE_PIN U17 IOSTANDARD LVCMOS33 } [get_ports btnD]
+set_property -dict { PACKAGE_PIN W19 IOSTANDARD LVCMOS33 } [get_ports btnL]
+set_property -dict { PACKAGE_PIN T17 IOSTANDARD LVCMOS33 } [get_ports btnR]
 
 # ---------------- switches ----------------
 set_property -dict { PACKAGE_PIN V17 IOSTANDARD LVCMOS33 } [get_ports {sw[0]}]
@@ -25,6 +30,8 @@ set_property -dict { PACKAGE_PIN T2  IOSTANDARD LVCMOS33 } [get_ports {sw[10]}]
 set_property -dict { PACKAGE_PIN R3  IOSTANDARD LVCMOS33 } [get_ports {sw[11]}]
 set_property -dict { PACKAGE_PIN W2  IOSTANDARD LVCMOS33 } [get_ports {sw[12]}]
 set_property -dict { PACKAGE_PIN U1  IOSTANDARD LVCMOS33 } [get_ports {sw[13]}]
+set_property -dict { PACKAGE_PIN T1  IOSTANDARD LVCMOS33 } [get_ports {sw[14]}]
+set_property -dict { PACKAGE_PIN R2  IOSTANDARD LVCMOS33 } [get_ports {sw[15]}]
 
 # ---------------- LEDs ----------------
 set_property -dict { PACKAGE_PIN U16 IOSTANDARD LVCMOS33 } [get_ports {led[0]}]
@@ -44,7 +51,21 @@ set_property -dict { PACKAGE_PIN N3  IOSTANDARD LVCMOS33 } [get_ports {led[13]}]
 set_property -dict { PACKAGE_PIN P1  IOSTANDARD LVCMOS33 } [get_ports {led[14]}]
 set_property -dict { PACKAGE_PIN L1  IOSTANDARD LVCMOS33 } [get_ports {led[15]}]
 
-# ---------------- Pmod JA: SMBus to the BMC ----------------
+# ---------------- 7-segment display ----------------
+set_property -dict { PACKAGE_PIN W7 IOSTANDARD LVCMOS33 } [get_ports {seg[0]}]
+set_property -dict { PACKAGE_PIN W6 IOSTANDARD LVCMOS33 } [get_ports {seg[1]}]
+set_property -dict { PACKAGE_PIN U8 IOSTANDARD LVCMOS33 } [get_ports {seg[2]}]
+set_property -dict { PACKAGE_PIN V8 IOSTANDARD LVCMOS33 } [get_ports {seg[3]}]
+set_property -dict { PACKAGE_PIN U5 IOSTANDARD LVCMOS33 } [get_ports {seg[4]}]
+set_property -dict { PACKAGE_PIN V5 IOSTANDARD LVCMOS33 } [get_ports {seg[5]}]
+set_property -dict { PACKAGE_PIN U7 IOSTANDARD LVCMOS33 } [get_ports {seg[6]}]
+set_property -dict { PACKAGE_PIN V7 IOSTANDARD LVCMOS33 } [get_ports dp]
+set_property -dict { PACKAGE_PIN U2 IOSTANDARD LVCMOS33 } [get_ports {an[0]}]
+set_property -dict { PACKAGE_PIN U4 IOSTANDARD LVCMOS33 } [get_ports {an[1]}]
+set_property -dict { PACKAGE_PIN V4 IOSTANDARD LVCMOS33 } [get_ports {an[2]}]
+set_property -dict { PACKAGE_PIN W4 IOSTANDARD LVCMOS33 } [get_ports {an[3]}]
+
+# ---------------- Pmod JA: SMBus to an external BMC ----------------
 # Open drain. The internal pull-ups are only a fallback: fit 4.7k to 3.3 V.
 set_property -dict { PACKAGE_PIN J1 IOSTANDARD LVCMOS33 PULLTYPE PULLUP } [get_ports ja_scl]
 set_property -dict { PACKAGE_PIN L2 IOSTANDARD LVCMOS33 PULLTYPE PULLUP } [get_ports ja_sda]
@@ -60,11 +81,12 @@ set_property -dict { PACKAGE_PIN A17 IOSTANDARD LVCMOS33 } [get_ports {jb[5]}]
 set_property -dict { PACKAGE_PIN C15 IOSTANDARD LVCMOS33 } [get_ports {jb[6]}]
 
 # ---------------- timing exceptions ----------------
-# Button, switches and SMBus are asynchronous and enter through two-flop
-# synchronizers (tmc_basys3_top, rst_sync, sync_debounce). Outputs drive LEDs,
-# Pmod headers and a <= 1 MHz bus: no external timing budget.
-set_false_path -from [get_ports {btnC sw[*] ja_scl ja_sda}]
-set_false_path -to   [get_ports {led[*] jb[*] ja_sda}]
+# Buttons, switches and the external SMBus are asynchronous and enter through
+# two-flop synchronizers (tmc_basys3_top, demo_bmc, rst_sync, sync_debounce).
+# Outputs drive LEDs, the display, Pmod headers and a <= 1 MHz bus: no
+# external timing budget.
+set_false_path -from [get_ports {btnC btnU btnD btnL btnR sw[*] ja_scl ja_sda}]
+set_false_path -to   [get_ports {led[*] jb[*] seg[*] an[*] dp ja_sda}]
 
 # ---------------- configuration ----------------
 set_property CFGBVS VCCO                          [current_design]
