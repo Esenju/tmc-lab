@@ -6,10 +6,11 @@
 #   make fpga    synthesize + implement for Spartan-7 (Vivado); FPGA_ARGS="-pins board.xdc" for a bitstream
 #   make basys3  bitstream for the Digilent Basys 3 demo (fpga/build/basys3/tmc.bit)
 #   make basys3-sim  simulate the demo's built-in BMC against the TMC (Vivado xsim)
+#   make zybo    bitstream for the Digilent Zybo Z7-20 demo (fpga/build/zybo-z7-20/tmc.bit)
 #   make all     all of the above
 #   make clean
 
-.PHONY: all regs lint sim formal fpga basys3 basys3-sim clean
+.PHONY: all regs lint sim formal fpga basys3 basys3-sim zybo clean
 
 all: regs lint sim formal
 
@@ -34,6 +35,9 @@ basys3:
 
 basys3-sim:
 	fpga/sim/run_sim.sh
+
+zybo:
+	fpga/build_fpga.sh -board zybo-z7-20
 
 clean:
 	$(MAKE) -C tb clean

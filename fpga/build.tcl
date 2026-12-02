@@ -1,11 +1,12 @@
-# Vivado non-project build of the TMC for a Spartan-7.
+# Vivado non-project build of the TMC for AMD 7-series parts (Spartan-7 by default).
 #
 #   vivado -mode batch -source fpga/build.tcl -tclargs [options]
 #   (or fpga/build_fpga.sh [options], which finds Vivado for you)
 #
 # Options:
 #   -board <name>   ready-made board build; sets part, top and constraints:
-#                     basys3  Digilent Basys 3 (xc7a35tcpg236-1), fpga/basys3.xdc
+#                     basys3      Digilent Basys 3 (xc7a35tcpg236-1), fpga/basys3.xdc
+#                     zybo-z7-20  Digilent Zybo Z7-20 (xc7z020clg400-1), fpga/zybo_z7_20.xdc
 #   -part <part>    target device (default xc7s25csga324-1, the Arty S7-25 part)
 #   -pins <file>    board XDC with PACKAGE_PIN for every port; enables the bitstream
 #   -out  <dir>     output directory (default fpga/build, or fpga/build/<board>)
@@ -45,7 +46,12 @@ switch -- $board {
     set top  "tmc_basys3_top"
     set xdc  [file join $root fpga basys3.xdc]   ;# clocks, timing and pins
   }
-  default { puts "ERROR: unknown board '$board' (known: basys3)"; exit 2 }
+  zybo-z7-20 {
+    set part "xc7z020clg400-1"
+    set top  "tmc_zybo_z7_top"
+    set xdc  [file join $root fpga zybo_z7_20.xdc]
+  }
+  default { puts "ERROR: unknown board '$board' (known: basys3, zybo-z7-20)"; exit 2 }
 }
 if {$out eq ""} {
   set out [file join $root fpga build]
