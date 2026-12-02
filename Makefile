@@ -5,10 +5,11 @@
 #   make formal  prove power_seq by k-induction (Yosys)
 #   make fpga    synthesize + implement for Spartan-7 (Vivado); FPGA_ARGS="-pins board.xdc" for a bitstream
 #   make basys3  bitstream for the Digilent Basys 3 demo (fpga/build/basys3/tmc.bit)
+#   make basys3-sim  simulate the demo's built-in BMC against the TMC (Vivado xsim)
 #   make all     all of the above
 #   make clean
 
-.PHONY: all regs lint sim formal fpga basys3 clean
+.PHONY: all regs lint sim formal fpga basys3 basys3-sim clean
 
 all: regs lint sim formal
 
@@ -30,6 +31,9 @@ fpga:
 
 basys3:
 	fpga/build_fpga.sh -board basys3
+
+basys3-sim:
+	fpga/sim/run_sim.sh
 
 clean:
 	$(MAKE) -C tb clean
