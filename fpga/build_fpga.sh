@@ -4,6 +4,7 @@
 #   fpga/build_fpga.sh -part xc7s15ftgb196-1    # another Spartan-7
 #   fpga/build_fpga.sh -pins board/arty_s7.xdc  # also write fpga/build/tmc.bit
 #   fpga/build_fpga.sh -board basys3            # Basys 3 bitstream: fpga/build/basys3/tmc.bit
+#   fpga/build_fpga.sh -board zybo-z7-20        # Zybo Z7-20 bitstream: fpga/build/zybo-z7-20/tmc.bit
 # Vivado is taken from $VIVADO, then PATH, then the newest C:/Xilinx/<ver>/Vivado.
 # Log: <out>/vivado.log; reports: <out>/reports/ (default out: fpga/build).
 set -euo pipefail

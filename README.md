@@ -55,7 +55,7 @@ Waveforms: `make -C tb WAVES=1`, then open `tb/sim_build/tb_top.fst` in GTKWave 
 
 ## FPGA build
 
-The design targets a small AMD 7-series part: a Spartan-7 by default, or the Artix-7 on a Digilent Basys 3 board. Run from Linux or Git Bash on Windows; the script finds Vivado in `PATH`, `$VIVADO` or `C:/Xilinx/<version>/Vivado`.
+The design targets a small AMD 7-series part: a Spartan-7 by default, the Artix-7 on a Digilent Basys 3 board, or the Zynq-7020 on a Digilent Zybo Z7-20. Run from Linux or Git Bash on Windows; the script finds Vivado in `PATH`, `$VIVADO` or `C:/Xilinx/<version>/Vivado`.
 
 ```
 make fpga                                       # Spartan-7 xc7s25csga324-1: synthesis, place and route, reports
@@ -63,6 +63,7 @@ fpga/build_fpga.sh -part xc7s15ftgb196-1        # any other 7-series part
 fpga/build_fpga.sh -pins board.xdc              # your own board's pins: also writes fpga/build/tmc.bit
 make basys3                                     # Basys 3 demo bitstream: fpga/build/basys3/tmc.bit
 make basys3-sim                                 # xsim test: built-in BMC drives the TMC over SMBus
+make zybo                                       # Zybo Z7-20 demo bitstream: fpga/build/zybo-z7-20/tmc.bit
 ```
 
 The build fails if timing is not met. Reports (utilization, timing, CDC, DRC, power) are in `<out>/reports/`, the log in `<out>/vivado.log`. Without a pin file no bitstream is written, because Vivado would place the I/Os at random.
@@ -72,7 +73,8 @@ The build fails if timing is not met. Reports (utilization, timing, CDC, DRC, po
 | `fpga/tmc_fpga_top.sv` | Generic pin wrapper: SDA as an open-drain pin |
 | `fpga/tmc_timing.xdc` | 25 MHz clock, LVCMOS33, false paths on the synchronized inputs, `temp_c` input delay |
 | `fpga/tmc_basys3_top.sv`, `fpga/basys3.xdc` | Basys 3 wrapper and pins: 100 → 25 MHz MMCM, switches, LEDs, 7-segment display, simulated regulators |
-| `fpga/demo_bmc.sv`, `fpga/i2c_master_lite.sv` | Built-in BMC for the demo: buttons → SMBus register writes, status polling |
+| `fpga/tmc_zybo_z7_top.sv`, `fpga/zybo_z7_20.xdc` | Zybo Z7-20 wrapper and pins: 125 → 25 MHz MMCM, heater model, RGB status LEDs, built-in BMC only |
+| `fpga/demo_bmc.sv`, `fpga/i2c_master_lite.sv` | Built-in BMC for the demos: buttons → SMBus register writes, status polling |
 | `fpga/sim/tb_demo_bmc.sv`, `fpga/sim/run_sim.sh` | Self-checking xsim test of the built-in BMC with the TMC |
 | `fpga/build.tcl`, `fpga/build_fpga.sh` | Vivado non-project flow and the launcher |
 
@@ -110,6 +112,28 @@ With SW13 and SW14 up the board needs nothing else. The built-in BMC sets `IRQ_E
 4. Raise SW15, then press btnL to enable the watchdog. Lower SW15 ("firmware hangs"): about 100 ms later fault `20` (WDT) appears and the fan goes to full.
 
 With SW14 down, an external BMC drives Pmod JA instead, such as a Raspberry Pi, Arduino or USB-to-I2C adapter. For example, from a Raspberry Pi: `i2cset -y 1 0x40 0x19 0xff` (enable IRQs), then `i2cset -y 1 0x40 0x10 0x01` (set `CTRL.PWR_REQ`).
+
+### Zybo Z7-20 demo
+
+The same built-in BMC on a Zybo Z7-20, in the programmable logic only: the ARM cores are not used. Program `fpga/build/zybo-z7-20/tmc.bit` over JTAG from the Vivado Hardware Manager. The board has only 4 switches, 4 buttons and 4 LEDs, so temperature comes from a heater model instead of switches, and there is no external-BMC mode.
+
+| Control | Function |
+| --- | --- |
+| BTN0 / BTN1 | Power on / power off (`CTRL.PWR_REQ`) |
+| BTN2 | Clear faults (`CMD.FAULT_CLEAR`, then `FAULT_STATUS`) |
+| BTN3 | Toggle the watchdog (`CTRL.WDT_EN`) |
+| BTN1 + BTN2 held | Reset |
+| SW0 | BMC "firmware alive": kicks the watchdog while up |
+| SW1 | Rail 1 loses power-good (fault injection) |
+| SW2 | Heater: temperature rises 1 °C every 50 ms to 120 °C (warning at 85 °C after about 3 s, trip at 105 °C after about 4 s); down: cools back to 25 °C |
+| SW3 | Leak |
+| LD3–LD0 | `rail_en` |
+| LD5 (RGB) | Power state read back over SMBus: off = OFF, yellow = RAMP/CHECK/PDOWN, green = ON, red = fault HOLD or trip latched |
+| LD6 (RGB) | Cooling: blue = fan PWM (brighter = faster), green = pump on, red = IRQ |
+| Pmod JD | JD1–JD4 `rail_en[0..3]`, JD7 `fan_pwm`, JD8 `pump_en`, JD9 `irq_n`, JD10 watchdog enabled |
+| Pmod JE | JE1 SCL, JE2 SDA of the internal SMBus for a logic analyzer, JE3 NACK seen, JE4 temperature ≥ 85 °C |
+
+A walk-through: press BTN0 and LD0–LD3 light in order while LD5 goes yellow, then green. Raise SW2: after about 3 s LD6 turns red (TEMP_WARN interrupt) and brighter blue (fan forced to full); at 105 °C the rails drop and LD5 turns red. Lower SW2, wait for it to cool below 105 °C, and press BTN2. Raise SW1 for a PG-lost fault on rail 1, or SW3 for a leak (LD6 loses its green: pump off).
 
 ## Not included (see exercises)
 
