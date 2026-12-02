@@ -1,6 +1,6 @@
-# TMC lab — a small FPGA-based board management controller
+# TMC lab: a small FPGA-based board management controller
 
-A practice project in management-FPGA architecture: the kind of logic that sits beside a BMC in a rack-scale AI system and keeps a liquid-cooled compute tray safe and serviceable.
+A practice project in management-FPGA architecture: logic that sits beside a BMC in a rack-scale AI system and keeps a liquid-cooled compute tray safe and serviceable.
 
 The **Tray Management Controller (TMC)** gives a BMC an SMBus register interface to:
 
