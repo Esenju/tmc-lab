@@ -3,10 +3,12 @@
 #   make lint    compile all RTL with Icarus (-Wall)
 #   make sim     run the cocotb regression (Icarus Verilog)
 #   make formal  prove power_seq by k-induction (Yosys)
+#   make fpga    synthesize + implement for Spartan-7 (Vivado); FPGA_ARGS="-pins board.xdc" for a bitstream
+#   make basys3  bitstream for the Digilent Basys 3 demo (fpga/build/basys3/tmc.bit)
 #   make all     all of the above
 #   make clean
 
-.PHONY: all regs lint sim formal clean
+.PHONY: all regs lint sim formal fpga basys3 clean
 
 all: regs lint sim formal
 
@@ -23,6 +25,12 @@ sim: regs
 formal:
 	formal/run_formal.sh
 
+fpga:
+	fpga/build_fpga.sh $(FPGA_ARGS)
+
+basys3:
+	fpga/build_fpga.sh -board basys3
+
 clean:
 	$(MAKE) -C tb clean
-	rm -rf tb/sim_build tb/results.xml tb/__pycache__ formal/build
+	rm -rf tb/sim_build tb/results.xml tb/__pycache__ formal/build fpga/build
